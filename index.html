@@ -329,7 +329,8 @@ tr,.cc{animation:fi .28s ease forwards;}
     <div><div class="ht" id="h-school">مدرسة دكرنس الرسمية للغات</div><div class="hs">نظام الحضور والغياب بالحصة</div></div>
   </div>
   <div class="hright">
-    <div class="huser" id="h-user">مدير</div>
+    <div class="huser" id="h-user">Mr</div>
+    <button class="lobtn" style="background:rgba(16,185,129,.25);border-color:rgba(16,185,129,.4);color:#6ee7b7;font-weight:800;" onclick="saveHtmlFile()" title="حفظ كل البيانات داخل الملف">💾 حفظ الملف</button>
     <button class="lobtn" onclick="doLogout()">خروج 🚪</button>
   </div>
 </header>
@@ -625,6 +626,8 @@ tr,.cc{animation:fi .28s ease forwards;}
 //  CONFIG & STORAGE
 // ═══════════════════════════════════════════
 const PFX='dk3_';
+// ── Embedded data (populated when file is saved) ──
+const EMBEDDED_DATA = null;
 const DEF={
   schoolName:'مدرسة دكرنس الرسمية للغات',
   adminUser:'Mr',adminPw:'Ahmed',
@@ -642,6 +645,48 @@ const getT=()=>ld('teachers',[]);
 const getC=()=>ld('classes',[]);
 const getA=()=>ld('attendance',{});
 const getL=()=>ld('log',[]);
+
+// ── Load embedded data into localStorage on first run ──
+function loadEmbedded(){
+  if(!EMBEDDED_DATA)return;
+  // Only load if localStorage is empty (first time opening this file)
+  const alreadyLoaded=localStorage.getItem(PFX+'_embedded_loaded');
+  // Use a hash of embedded data to detect if this is a newer saved file
+  const embedHash=JSON.stringify(EMBEDDED_DATA).length+'_'+
+    (EMBEDDED_DATA.settings?.schoolName||'');
+  if(alreadyLoaded===embedHash)return; // already loaded this version
+  // Load all sections
+  if(EMBEDDED_DATA.settings)sv2('settings',EMBEDDED_DATA.settings);
+  if(EMBEDDED_DATA.teachers)sv2('teachers',EMBEDDED_DATA.teachers);
+  if(EMBEDDED_DATA.classes)sv2('classes',EMBEDDED_DATA.classes);
+  if(EMBEDDED_DATA.attendance)sv2('attendance',EMBEDDED_DATA.attendance);
+  if(EMBEDDED_DATA.log)sv2('log',EMBEDDED_DATA.log);
+  localStorage.setItem(PFX+'_embedded_loaded',embedHash);
+}
+
+// ── Save all data into the HTML file and download it ──
+function saveHtmlFile(){
+  const data={
+    settings:getS(),teachers:getT(),classes:getC(),
+    attendance:getA(),log:getL()
+  };
+  // Get the full HTML source
+  let html=document.documentElement.outerHTML;
+  // Inject DOCTYPE back
+  html='<!DOCTYPE html>\n'+html;
+  // Replace the EMBEDDED_DATA line with actual data
+  html=html.replace(
+    /const EMBEDDED_DATA = .*?;/,
+    'const EMBEDDED_DATA = '+JSON.stringify(data)+';'
+  );
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='index.html';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('✅ تم حفظ الملف — استبدل الملف القديم بالجديد','success');
+}
 
 // ── Attendance key helpers ──
 const aKey=(clsId,date,period)=>`${clsId}_${date}_p${period}`;
@@ -1343,6 +1388,7 @@ function tvGoBack(){
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')document.querySelectorAll('.modal-ov.active').forEach(m=>m.classList.remove('active'));
 });
+loadEmbedded();
 checkFileProtocol();
 route();
 </script>
